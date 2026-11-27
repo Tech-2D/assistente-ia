@@ -1,0 +1,1 @@
+- [x] A auditoria C02a passou com a pergunta da captura e uma variação. Os cenários de consulta por nome, apelido e contexto também passaram.

@@ -33,7 +33,17 @@ const nextTask = /^(?:(?:qual|quando)(?: e| sera)? )?(?:(?:a|minha) )?proxima ta
 const bothSources = /^(?:(?:os |as )?(?:dois|duas)|ambos|ambas|(?:a )?agenda e (?:o )?kanban|(?:o )?kanban e (?:a )?agenda)$/
 const classSource = /^(?:as |a |os |o )?(?:(?:da|de) )?(?:turma|agenda|sala|atividades(?: da (?:minha )?turma)?)(?: mesmo| msm)?$/
 const personalSource = /^(?:os |o |as |a )?(?:meus )?(?:cards?|cartoes)(?: do (?:meu )?kanban)?$/
-const teacherNext = 'Ainda não consigo consultar a próxima aula. Posso verificar a grade para agora ou daqui a algumas horas.'
+const teacherSchedule = '[Abrir Cadê o Professor](https://tech-2d.github.io/web/professores/)'
+const teacherNext = `Para ver a próxima aula, consulte a grade em ${teacherSchedule}. Aqui no chat, posso consultar a aula prevista para agora ou daqui a algumas horas.`
+const teacherHelp = /^como (?:eu )?(?:(?:posso|consigo) )?(?:vejo|ver|consulto|consultar|encontro|encontrar|acesso|acessar) (?:(?:os? |as? )?(?:horarios?|grades?|aulas?) (?:dos? |das? |de )?(?:professores|professoras)|(?:o )?cade o professor)$/
+const teacherGuide = [
+  'Escreva o nome do professor e, se quiser, diga daqui a quanto tempo.',
+  '',
+  '- “Onde a professora Helena está agora?”',
+  '- “Onde o professor Caio estará daqui a 30 minutos?”',
+  '',
+  `Para ver os horários do dia ou da semana, use a grade em ${teacherSchedule}.`,
+].join('\n')
 
 function taskSourceIntents(text) {
   const agenda = { action: 'agenda' }
@@ -114,6 +124,7 @@ async function routeChat(env, state, body, account, authorization, persist, { tr
     items.push('4. Notas — consulte notas e simule médias')
     return finish({ answer: 'Escolha um número ou escreva o que você precisa.\n\n' + items.join('\n') })
   }
+  if (!body.activity_id && teacherHelp.test(text)) return finish({ answer: teacherGuide })
   const latestExam = !body.activity_id &&
     /^(?:(?:qual|quando)(?: foi| era| e)? )?(?:a )?(?:minha )?(?:ultima prova|prova mais recente|prova anterior)(?: da minha turma| que (?:eu )?tive)?$/.test(text)
   const nextExam = !body.activity_id &&

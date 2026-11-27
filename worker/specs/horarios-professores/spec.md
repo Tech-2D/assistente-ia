@@ -1,0 +1,1 @@
+Ajuda sobre horários mostra perguntas em português e um link para a grade. Consultas por um professor mantêm o comportamento existente. O D2 consulta a aula prevista hoje no horário atual ou em um intervalo informado, e encaminha à grade completa para consultar o dia ou a semana.

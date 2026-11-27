@@ -141,6 +141,15 @@ const scenarios = [
     assert.match((await send(typo,'cadê o predo')).answer,/Você quis dizer Prado/)
     assert.match((await send(typo,'sim')).answer,/Caio Professor Fictício/)
   }],
+  ['C02a', 'Ajuda sobre professores usa exemplos de conversa e oferece a grade completa', async () => {
+    for (const message of ['Como vejo os horários dos professores?', 'Como posso consultar a grade de professores?']) {
+      const { answer } = await send({}, message)
+      assert.match(answer, /Onde a professora .* está agora\?/)
+      assert.match(answer, /daqui a 30 minutos/)
+      assert.match(answer, /https:\/\/tech-2d\.github\.io\/web\/professores\//)
+      assert.doesNotMatch(answer, /\bteacher(?:_next)?\b/)
+    }
+  }],
   ['C03', 'Última prova retoma após 2d e exclui futuro e outras turmas', async () => {
     const state = {}
     assert.match((await send(state,'qual minha ultima prova')).answer,/qual turma/)
