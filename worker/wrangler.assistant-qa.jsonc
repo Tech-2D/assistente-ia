@@ -1,0 +1,43 @@
+{
+  "name": "tech-2d-assistente-qa",
+  "main": "src/assistant-worker.js",
+  "compatibility_date": "2026-10-07",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CHAT_SESSIONS",
+        "class_name": "AssistantSession"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "AssistantSession"
+      ]
+    }
+  ],
+  "services": [
+    {
+      "binding": "AGENDA_KANBAN",
+      "service": "tech-2d-agenda-qa"
+    }
+  ],
+  "vars": {
+    "ASSISTANT_ENV": "qa",
+    "FIREBASE_PROJECT_ID": "d-tech-8555e",
+    "GROQ_MODEL": "openai/gpt-oss-20b",
+    "KANBAN_ORIGIN": "https://tech-2d.github.io",
+    "DAILY_MESSAGE_LIMIT": "20",
+    "CHAT_ORIGINS": "http://127.0.0.1:5173,http://127.0.0.1:5174"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

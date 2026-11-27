@@ -1,0 +1,25 @@
+{
+  "name": "detwo-assistant-worker",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:assistant": "node scripts/audit-assistant-scenarios.js",
+    "check:prod": "wrangler deploy --config wrangler.assistant-prod.jsonc --dry-run",
+    "check:qa": "wrangler deploy --config wrangler.assistant-qa.jsonc --dry-run",
+    "deploy": "wrangler deploy --config wrangler.assistant-prod.jsonc --keep-vars",
+    "deploy:qa": "wrangler deploy --config wrangler.assistant-qa.jsonc --keep-vars"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.1",
+    "jose": "^6.1.0",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "wrangler": "4.145.0"
+  }
+}

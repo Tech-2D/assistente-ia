@@ -1,35 +1,29 @@
-# Assistente de IA da Tech-2D
+# Assistente D2 da Tech-2D
 
-Serviço em desenvolvimento para consultar, por conversa, as atividades da Agenda. A primeira ferramenta busca atividades de uma turma e retorna cards com links para a Agenda. O projeto também contém uma tela simples de chat para testes.
+O D2 da Agenda é um Cloudflare Worker em JavaScript. O portal usa o endpoint existente do Worker. A API da Agenda continua responsável pelos dados, permissões e operações de gravação. O código Python na raiz é o [protótipo original](docs/legacy-python-readme.md).
 
-O chat ainda é independente: ele não foi integrado ao site da Agenda. A validação de uma conversa real com o Groq e um login Firebase real ainda está pendente.
+## Worker
 
-## Arquitetura
+- `worker/src/assistant-worker.js` verifica o acesso e encaminha a conversa ao Durable Object.
+- `worker/src/assistant-runtime.js` escolhe a operação. `assistant-groq.js` e `assistant-policy.js` interpretam pedidos que precisam do modelo.
+- Os módulos de Agenda, Professores, Kanban e Notas executam as consultas. As notas pessoais são processadas no Worker e ficam fora do texto dos traces e do contexto enviado ao modelo.
+- `assistant-quota.js` aplica a cota e `assistant-tracing.js` envia os traces em segundo plano.
 
-O navegador envia a mensagem para a API **FastAPI**, que valida o usuário com **Firebase Authentication**. O **LangGraph/LangChain** usa o modelo Groq para interpretar o pedido; o servidor valida os filtros, consulta o **PostgreSQL em modo somente leitura** e monta a resposta e os cards. A Agenda continua em um [repositório próprio](https://github.com/Tech-2D/Agenda).
+## Testar e publicar
 
-## Executar localmente
+Use Node.js 24. Rode os comandos em `worker/`.
 
-Requer Python 3.12. No PowerShell, na pasta deste projeto:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.lock
-python -m pip install -e ".[test]"
-Copy-Item .env.example .env
+```sh
+npm ci
+npm test
+npm run test:assistant
+npm run check:prod
+npm run check:qa
 ```
 
-O arquivo `requirements.lock` registra as versões testadas no Windows com Python 3.12, incluindo dependências de teste.
+O cenário de integração com a API real usa um banco local e um checkout de `Tech-2D/api` com dependências instaladas. Para incluí-lo na auditoria, informe o caminho desse checkout em `D2_AGENDA_API_CHECKOUT`.
 
-Preencha o `.env` com a chave Groq, os dados do PostgreSQL e a configuração Web do Firebase. Chaves Groq adicionais são opcionais em `GROQ_API_KEYS`, separadas por vírgula. Providencie o certificado CA do banco no caminho indicado por `DB_SSLROOTCERT`. Esses arquivos e credenciais não vêm no Git e devem ser obtidos por um meio seguro.
+Para publicar, use o perfil Wrangler da equipe e execute `npm run deploy -- --profile tech-2d`. Para QA use `npm run deploy:qa -- --profile tech-2d`. Os dois comandos preservam as variáveis provisionadas no Worker. As credenciais, destino e opções do LangSmith são configurados na Cloudflare. Confirme `/ready` após a publicação e use o histórico de versões da Cloudflare se precisar restaurar o deploy anterior.
 
-```powershell
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-Abra `http://127.0.0.1:8000`. Consulte `/health` para saber se o processo está no ar e `/ready` para verificar dependências configuradas. Uma resposta positiva de `/ready` não substitui um teste real de conversa e login.
-
-O usuário de teste precisa existir no Firebase Authentication. A verificação do ID token usa certificados públicos do Google e precisa de acesso à internet; não é necessário colocar uma chave de conta de serviço no navegador.
-
-Para continuar o desenvolvimento, leia [AGENTS.md](AGENTS.md), que reúne o contexto, o estado atual e as pendências. O [memorial original](docs/memorial-original.txt) preserva o planejamento histórico.
+Os diagnósticos autenticados ficam em `worker/scripts/verify-assistant-qa-*.js`. A API de QA da Agenda e o esquema compartilhado são administrados em `Tech-2D/api`.
+O teste de navegação em QA usa uma conta controlada. Informe `QA_TEACHER_NAME` para a busca pela grade e `QA_TEACHER_TYPO` e `QA_TEACHER_ALIAS` para testar a correção de apelidos. Os modos `--access` e `--unlimited` só precisam dos dados da conta e do banco de QA.
