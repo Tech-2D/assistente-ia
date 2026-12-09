@@ -242,6 +242,32 @@ const scenarios = [
     assert.equal((await run('close','')).status,204)
     assert.equal(entries.has('chat'),false)
   }],
+  ['C11a', 'Reenvio administrativo revalida a permissão e não persiste o resultado pessoal', async () => {
+    const entries = new Map()
+    let allowed = true
+    let calls = 0
+    const session = new AssistantSession({storage:{
+      get:k=>entries.get(k),put:(k,v)=>entries.set(k,structuredClone(v)),delete:k=>entries.delete(k),setAlarm:()=>{},
+    }}, {...env, AGENDA_KANBAN: { async fetch(request) {
+      calls++
+      assert.equal(request.headers.get('Authorization'), 'Bearer original')
+      const { from, to } = Object.fromEntries(new URL(request.url).searchParams)
+      return allowed ? Response.json({ from, to, coveredFrom: to, matched: 1, accounts: [{label:'Pessoa Privada',accesses:3}] })
+        : new Response(null, { status: 403 })
+    } } })
+    const run = () => session.fetch(new Request('https://session.internal/', { method:'POST', body:JSON.stringify({
+      action:'chat', account:{...account,uid:'admin-replay'}, id:'audit-admin', authorization:'Bearer original',
+      body:{message:'Quem mais usa o Kanban?', request_id:'audit-admin-analytics'},
+    }) }))
+    const first = await (await run()).json()
+    assert.match(first.answer,/Pessoa Privada/)
+    assert.doesNotMatch(JSON.stringify(entries.get('chat')),/Pessoa Privada/)
+    allowed = false
+    const second = await (await run()).json()
+    assert.match(second.answer,/apenas para superadministradores/)
+    assert.equal(second.remaining_messages,first.remaining_messages)
+    assert.equal(calls,2)
+  }],
   ['C12', 'Resposta ao professor não grava o card e comando explícito confirma os campos revisados', async () => {
     const state = {draft:{state:'draft',id:'pending',boards:[{id:'board',columns:[{id:'todo'}]}],
       board_id:'board',column_id:'todo',fields,activity_ids:[]}}

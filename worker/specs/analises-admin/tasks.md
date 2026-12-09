@@ -1,0 +1,3 @@
+- [x] Validar as quatro perguntas de exemplo, um intervalo de datas e a contagem de contas.
+- [x] Validar o endpoint com banco migrado, empate, histórico parcial e recusa de contas sem a permissão do painel. A suíte da API passou com 142 testes.
+- [x] Verificar que reenvio após revogação de função recusa acesso, sem guardar resultados pessoais. A suíte do Worker e a auditoria passaram e o teste de traces confirmou que dados nominativos ficam de fora.

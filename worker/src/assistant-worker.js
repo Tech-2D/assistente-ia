@@ -1,3 +1,4 @@
+import { isAdminAnalytics } from './assistant-admin-analytics.js'
 import { DurableObject } from 'cloudflare:workers'
 import { verifySession } from './auth.js'
 import { readJson } from './read-json.js'
@@ -127,13 +128,14 @@ export class AssistantSession extends DurableObject {
     if (action === 'kanban' && !active) return response({ detail: 'Peça uma nova prévia do card.' }, 404)
     const state = active ? saved.state : {}
     const privateNotes = action === 'chat' && isNotesMessage(body.message, state.notes)
+    const privateAdmin = action === 'chat' && isAdminAnalytics(body.message)
     const receipts = active ? saved.receipts ?? {} : {}
     const requestId = action === 'chat' ? body.request_id ?? crypto.randomUUID() : null
     const fingerprint = requestId && await requestFingerprint(body)
     const entry = requestId && Object.hasOwn(receipts, requestId) ? receipts[requestId] : null
     if (entry && entry.fingerprint !== fingerprint) {
       return response({ detail: 'Reenvie a mensagem original ou envie uma nova.', code: 'message_conflict',
-        private_notes: privateNotes || entry.result?.private_notes }, 409)
+        private_notes: privateNotes || entry.result?.private_notes, private_admin: privateAdmin || entry.result?.private_admin }, 409)
     }
     const persist = async () => {
       const expires = Date.now() + ttl
@@ -146,7 +148,7 @@ export class AssistantSession extends DurableObject {
           traceId, operation: id + ':' + requestId, receipt: entry?.result,
           record: async result => {
             Object.defineProperty(receipts, requestId, {
-              value: { fingerprint, result }, enumerable: true, configurable: true, writable: true,
+              value: { fingerprint, result: result.private_admin ? { private_admin: true } : result }, enumerable: true, configurable: true, writable: true,
             })
             const ids = Object.keys(receipts)
             for (const key of ids.slice(0, Math.max(0, ids.length - 8))) delete receipts[key]
@@ -166,7 +168,7 @@ export class AssistantSession extends DurableObject {
       return response({ detail: error.status ? error.message : 'Não consegui concluir a operação agora.',
         code: typeof error.code === 'string' && /^[a-z_]+$/.test(error.code) ? error.code : undefined,
         operation: error.operation,
-        private_notes: privateNotes || entry?.result?.private_notes,
+        private_notes: privateNotes || entry?.result?.private_notes, private_admin: privateAdmin || entry?.result?.private_admin,
       }, status)
     } finally {
       await persist()

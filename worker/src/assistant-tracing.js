@@ -1,3 +1,4 @@
+import { isAdminAnalytics } from './assistant-admin-analytics.js'
 import { mentionsPrivateGrade } from './assistant-notes.js'
 
 const endpoint = 'https://api.smith.langchain.com/runs'
@@ -26,7 +27,8 @@ export function traceAssistantChat(env, ctx, { result, message, sessionKey, star
   ctx.waitUntil((async () => {
     const data = await traceResponse.json().catch(() => null)
     const privateNotes = data?.private_notes === true || mentionsPrivateGrade(message)
-    const content = env.LANGSMITH_CAPTURE_CONTENT === 'true' && Boolean(data) && !privateNotes
+    const privateAdmin = data?.private_admin === true || isAdminAnalytics(message)
+    const content = env.LANGSMITH_CAPTURE_CONTENT === 'true' && Boolean(data) && !privateNotes && !privateAdmin
     stage = 'thread'
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sessionKey))
     const threadId = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
@@ -50,7 +52,7 @@ export function traceAssistantChat(env, ctx, { result, message, sessionKey, star
         outputs: {
           answer: content && result.ok ? redact(data?.answer) : undefined,
           status: result.status,
-          ...(privateNotes ? { operation: data?.notes_operation ?? 'notes' } : {
+          ...(privateAdmin ? { operation: 'admin_analytics' } : privateNotes ? { operation: data?.notes_operation ?? 'notes' } : {
             activity_count: Array.isArray(data?.cards) ? data.cards.length : 0,
             kanban_state: data?.kanban?.state,
           }),

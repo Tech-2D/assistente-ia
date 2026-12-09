@@ -78,3 +78,24 @@ test('omits private grades from traces even when capture is enabled', async t =>
   assert.deepEqual(run.inputs, {})
   assert.deepEqual(run.outputs, { status: 200, operation: 'grades_lookup' })
 })
+
+test('omits administrative questions and results even with text capture enabled', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 202 }))
+  const pending = []
+  const ctx = { waitUntil: promise => pending.push(promise) }
+  const settings = { ...env, LANGSMITH_CAPTURE_CONTENT: 'true' }
+  traceAssistantChat(settings, ctx, {
+    result: Response.json({ answer: 'Pessoa Privada · 18 acessos', private_admin: true }),
+    message: 'Quem mais usa o Kanban?', sessionKey, startTime,
+  })
+  traceAssistantChat(settings, ctx, {
+    result: Response.json({ detail: 'Limite diário' }, { status: 429 }),
+    message: 'Quem mais usa o Kanban?', sessionKey, startTime,
+  })
+  await Promise.all(pending)
+  const runs = fetch.mock.calls.map(call => JSON.parse(call.arguments[1].body))
+  assert.deepEqual(runs.map(run => run.inputs), [{}, {}])
+  assert.deepEqual(runs.map(run => run.outputs), [
+    { status: 200, operation: 'admin_analytics' }, { status: 429, operation: 'admin_analytics' },
+  ])
+})

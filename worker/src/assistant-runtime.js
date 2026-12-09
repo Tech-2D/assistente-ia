@@ -1,3 +1,4 @@
+import { answerAdminAnalytics, isAdminAnalytics } from './assistant-admin-analytics.js'
 import { activitySearch, classes, resolveClass } from './assistant-agenda.js'
 import { linkedActivity, prepare, runConfirmation, safeFields } from './assistant-card-flow.js'
 import { fail, id, isBlocked, normalize, showDate } from './assistant-common.js'
@@ -91,6 +92,10 @@ async function routeChat(env, state, body, account, authorization, persist, { tr
   const message = body.message.trim()
   const today = localDate(now)
   const text = normalize(message)
+  if (isAdminAnalytics(message)) {
+    if (isBlocked(message)) return { answer: fallback, cards: [], private_admin: true }
+    return answerAdminAnalytics(env, message, authorization, now)
+  }
   const explicitTaskRead = taskSourceRequest.test(text) || kanbanFollowup.test(text) || personalSource.test(text)
   if (mentionsPrivateGrade(message) || (!explicitTaskRead && isNotesMessage(message, state.notes))) {
     if (isBlocked(message)) return { answer: fallback, cards: [], private_notes: true }
@@ -354,7 +359,7 @@ export async function runChat(env, state, body, account, authorization, persist,
   let recorded = Boolean(receipt)
   const awaiting = state.awaiting
   try {
-    const result = receipt ?? await routeChat(env, state, body, account, authorization, persist, { traceId, now })
+    const result = (receipt?.private_admin ? undefined : receipt) ?? await routeChat(env, state, body, account, authorization, persist, { traceId, now })
     if (record && !recorded) {
       await record(result)
       recorded = true

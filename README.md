@@ -27,3 +27,5 @@ Para publicar, use o perfil Wrangler da equipe e execute `npm run deploy -- --pr
 
 Os diagnósticos autenticados ficam em `worker/scripts/verify-assistant-qa-*.js`. A API de QA da Agenda e o esquema compartilhado são administrados em `Tech-2D/api`.
 O teste de navegação em QA usa uma conta controlada. Informe `QA_TEACHER_NAME` para a busca pela grade e `QA_TEACHER_TYPO` e `QA_TEACHER_ALIAS` para testar a correção de apelidos. Os modos `--access` e `--unlimited` só precisam dos dados da conta e do banco de QA.
+
+Superadministradores podem consultar acessos pelo chat, por exemplo “Quem mais usa o Kanban nos últimos 30 dias?” ou “Quais usuários entraram hoje?”. A API da Agenda valida a permissão em cada consulta. O D2 usa os acessos registrados pelo painel, com histórico de até 90 dias. Resultados nominativos ficam fora do modelo, dos traces e do histórico persistido no Worker.
