@@ -1,3 +1,4 @@
+import { issueFeedbackToken, saveFeedback } from './assistant-feedback.js'
 import { isAdminAnalytics } from './assistant-admin-analytics.js'
 import { DurableObject } from 'cloudflare:workers'
 import { verifySession } from './auth.js'
@@ -50,14 +51,16 @@ async function dispatch(request, env, traceId, ctx) {
   const close = /^\/api\/session\/([a-zA-Z0-9_-]{1,80})$/.exec(pathname)
   const isChat = pathname === '/api/chat' && request.method === 'POST'
   const isKanban = pathname === '/api/kanban' && request.method === 'POST'
+  const isFeedback = pathname === '/api/feedback' && request.method === 'POST'
   const isClasses = pathname === '/api/classes' && request.method === 'GET'
   const isClose = close && request.method === 'DELETE'
-  if (!isChat && !isKanban && !isClasses && !isClose) return response({ detail: 'Rota não encontrada.' }, 404)
+  if (!isChat && !isKanban && !isFeedback && !isClasses && !isClose) return response({ detail: 'Rota não encontrada.' }, 404)
   const account = await observed(traceId, 'firebase', () => verifySession(request, env))
   const authorization = request.headers.get('Authorization')
   if (!isClose) await observed(traceId, 'portal_access', () => requirePortalAccess(env, authorization))
   if (isClasses) return response({ classes: await observed(traceId, 'classes', () => classes(env)) })
   const body = isClose ? {} : await readJson(request, 128 * 1024)
+  if (isFeedback) return response({ score: await saveFeedback(env, account.uid, body) })
   if (isChat && !validChatBody(body)) {
     return response({ detail: 'Confira a mensagem e tente novamente.' }, 422)
   }
@@ -78,6 +81,19 @@ async function dispatch(request, env, traceId, ctx) {
     }),
   })
   if (isChat && ctx) traceAssistantChat(env, ctx, { result, message: body.message, sessionKey: session.toString(), startTime })
+  if (result.ok && (isChat || isKanban)) {
+    const data = await result.clone().json()
+    const question = isChat ? body.message : body.action === 'cancel' ? 'Cancelar a prévia do Kanban' : 'Confirmar a criação no Kanban'
+    try {
+      const token = await issueFeedbackToken(env, {
+        uid: account.uid, session: session.toString(), requestId: isChat ? body.request_id ?? traceId : traceId,
+        question, result: data,
+      })
+      if (token) return response({ ...data, feedback_token: token })
+    } catch {
+      console.warn('assistant_feedback_token_unavailable', { traceId })
+    }
+  }
   return result
 }
 

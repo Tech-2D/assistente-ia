@@ -1,0 +1,2 @@
+- [x] Verificar associação entre avaliação, pergunta e resposta, recusa entre contas, reenvio sem duplicação e supressão de texto sensível nos testes do Worker.
+- [x] Validar o pacote de produção do Worker.

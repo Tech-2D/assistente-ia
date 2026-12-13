@@ -29,3 +29,5 @@ Os diagnósticos autenticados ficam em `worker/scripts/verify-assistant-qa-*.js`
 O teste de navegação em QA usa uma conta controlada. Informe `QA_TEACHER_NAME` para a busca pela grade e `QA_TEACHER_TYPO` e `QA_TEACHER_ALIAS` para testar a correção de apelidos. Os modos `--access` e `--unlimited` só precisam dos dados da conta e do banco de QA.
 
 Superadministradores podem consultar acessos pelo chat, por exemplo “Quem mais usa o Kanban nos últimos 30 dias?” ou “Quais usuários entraram hoje?”. A API da Agenda valida a permissão em cada consulta. O D2 usa os acessos registrados pelo painel, com histórico de até 90 dias. Resultados nominativos ficam fora do modelo, dos traces e do histórico persistido no Worker.
+
+No LangSmith, filtre pelo nome `D2 / avaliação` e pela métrica `d2_satisfacao` (1 para gostei, 0 para não gostei). O registro inclui os textos tratados pelo filtro de privacidade quando alguém vota. Consultas de Notas e análises administrativas registram só a operação e a nota de satisfação. Use o projeto privado já configurado para o Worker.
