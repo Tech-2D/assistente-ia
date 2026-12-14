@@ -52,32 +52,42 @@ export async function saveFeedback(env, uid, body) {
 
   const at = new Date(rating.iat * 1000).toISOString()
   const feedbackId = await stableId(metric, rating.id)
-  const send = (path, method, value) => fetch(langsmithEndpoint + path, {
-    method, headers: settings.headers, body: value === undefined ? undefined : JSON.stringify(value),
-    redirect: 'manual', signal: AbortSignal.timeout(5000),
-  })
-  const run = await send('/runs', 'POST', {
-    id: rating.id, trace_id: rating.id, session_id: settings.project, name: 'D2 / avaliação', run_type: 'chain',
-    start_time: at, end_time: at,
-    inputs: { pergunta: rating.question }, outputs: { resposta: rating.answer },
-    tags: ['d2-avaliacao'],
-    extra: { metadata: { operation: rating.operation, environment: env.ASSISTANT_ENV } },
-  })
-  await run.body?.cancel()
-  if (!run.ok && run.status !== 409) throw unavailable()
+  const dottedOrder = at.replace(/[-:.]/g, '').replace('Z', '000Z') + rating.id
+  const runPart = 'post.' + rating.id
+  const parts = [
+    [runPart, {
+      id: rating.id, trace_id: rating.id, dotted_order: dottedOrder, session_id: settings.project,
+      name: 'D2 / avaliação', run_type: 'chain', start_time: at, end_time: at, tags: ['d2-avaliacao'],
+    }],
+    [runPart + '.inputs', { pergunta: rating.question }],
+    [runPart + '.outputs', { resposta: rating.answer }],
+    [runPart + '.extra', { metadata: { operation: rating.operation, environment: env.ASSISTANT_ENV } }],
+    ['feedback.' + feedbackId, {
+      id: feedbackId, run_id: rating.id, trace_id: rating.id, session_id: settings.project,
+      start_time: at, key: metric, score: body.score, feedback_source: { type: 'api', metadata: {} },
+    }],
+  ]
 
-  const vote = {
-    id: feedbackId, run_id: rating.id, trace_id: rating.id, session_id: settings.project, key: metric, score: body.score,
-    feedback_source: { type: 'api', metadata: {} },
-  }
-  const feedback = await send('/feedback', 'POST', vote)
-  await feedback.body?.cancel()
-  if (feedback.ok) return body.score
-  if (feedback.status === 409) {
-    const existing = await send('/feedback/' + feedbackId, 'GET')
-    const saved = existing.ok ? await existing.json() : null
-    if (saved?.run_id === rating.id && [0, 1].includes(saved.score)) return saved.score
+  // Submit the run and its feedback together so ingestion does not depend on the run being indexed first.
+  const boundary = 'd2-' + crypto.randomUUID()
+  const multipart = parts.map(([name, data]) => {
+    const json = JSON.stringify(data)
+    return `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\nContent-Type: application/json\r\nContent-Length: ${encode.encode(json).length}\r\n\r\n${json}\r\n`
+  }).join('') + `--${boundary}--\r\n`
+  const headers = { ...settings.headers, 'Content-Type': 'multipart/form-data; boundary=' + boundary }
+  const saved = await fetch(langsmithEndpoint + '/runs/multipart', {
+    method: 'POST', headers, body: encode.encode(multipart), redirect: 'manual', signal: AbortSignal.timeout(10000),
+  })
+  await saved.body?.cancel()
+  if (saved.ok) return body.score
+  if (saved.status === 409) {
+    const existing = await fetch(langsmithEndpoint + '/feedback/' + feedbackId, {
+      headers: settings.headers, redirect: 'manual', signal: AbortSignal.timeout(5000),
+    })
+    const previous = existing.ok ? await existing.json() : null
     if (!existing.ok) await existing.body?.cancel()
+    if (previous?.run_id === rating.id && [0, 1].includes(previous.score)) return previous.score
   }
+  console.warn('assistant_feedback_ingest_rejected', { status: saved.status })
   throw unavailable()
 }

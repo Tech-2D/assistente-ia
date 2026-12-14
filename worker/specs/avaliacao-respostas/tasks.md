@@ -1,2 +1,3 @@
 - [x] Verificar associação entre avaliação, pergunta e resposta, recusa entre contas, reenvio sem duplicação e supressão de texto sensível nos testes do Worker.
 - [x] Validar o pacote de produção do Worker.
+- [x] Validar o envio de resposta e voto em uma requisição multipart, com os campos esperados e os mesmos identificadores em reenvios.
